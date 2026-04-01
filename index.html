@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Calculator Pro</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; padding: 10px; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #1a73e8; }
+        .setup-section { background: #e3f2fd; padding: 15px; border-radius: 10px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; align-items: center; }
+        .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 20px; }
+        .card { background: #fff; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid #ddd; }
+        .val-input { width: 80%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; text-align: center; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #1a73e8; color: white; padding: 12px; position: sticky; top: 0; }
+        td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        .max-high { background-color: #c8e6c9 !important; font-weight: bold; }
+        .min-high { background-color: #ffcdd2 !important; font-weight: bold; }
+        .name-input { width: 90%; padding: 8px; border: 1px solid #bbb; border-radius: 4px; font-size: 14px; background: #fff; color: #000; }
+        .btn { padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; border: none; color: white; }
+        .footer { text-align: center; margin-top: 20px; padding: 10px; border-top: 1px solid #eee; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📊 સ્માર્ટ કેલ્ક્યુલેટર PRO</h2>
+    <div class="setup-section">
+        L: <input type="text" id="prefixL" value="L" style="width: 40px;" oninput="saveAndCalc()">
+        D: <input type="text" id="prefixD" value="D" style="width: 40px;" oninput="saveAndCalc()">
+        <button class="btn" style="background:#4caf50" onclick="showAnalysis()">એનાલિસિસ</button>
+        <button class="btn" style="background:#f44336" onclick="clearAllData()">ક્લિયર</button>
+    </div>
+
+    <div class="input-grid" id="valueInputs"></div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>નં.</th>
+                <th>નામ (Name)</th>
+                <th>ગણતરી</th>
+                <th>ટોટલ</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+
+    <div class="footer">Created with ❤️ by Gajendrasinh Ataliya</div>
+</div>
+
+<script>
+const patterns = [
+    ["L1", "L3", "L4"], ["L1", "L2", "L3"], ["L1", "L2", "D3"], ["L1", "L2", "D4"], ["L1", "L2", "D1"],
+    ["L2", "L3", "D1"], ["L2", "L3", "D2"], ["L2", "L3", "L4"], ["L2", "L3", "D4"], ["L3", "L4", "D1"],
+    ["L1", "L2", "D2"], ["L3", "L4", "D2"], ["L3", "L4", "D3"], ["L3", "L4", "D4"], ["L1", "L3", "D1"],
+    ["L1", "L3", "D2"], ["L1", "L3", "D3"], ["L1", "L3", "D4"], ["L2", "L4", "D1"], ["L2", "L4", "D2"],
+    ["L2", "L4", "D3"], ["L2", "L4", "D4"], ["L1", "L4", "D1"], ["L1", "L4", "D2"], ["L1", "L4", "D3"],
+    ["L1", "L4", "D4"], ["L1", "L2", "L4"], ["D1", "D4", "L2"], ["D1", "D2", "L2"], ["D1", "D2", "L3"],
+    ["D2", "D3", "L1"], ["D2", "D3", "L2"], ["D2", "D3", "L3"], ["D2", "D3", "L4"], ["L2", "L3", "D3"],
+    ["D3", "D4", "L2"], ["D3", "D4", "L3"], ["D3", "D4", "L4"], ["D1", "D2", "L4"], ["D1", "D3", "L2"],
+    ["D1", "D3", "L3"], ["D1", "D3", "L4"], ["D1", "D4", "L1"], ["D1", "D4", "L4"], ["D1", "D4", "L3"],
+    ["D1", "D3", "L1"], ["D2", "D4", "L1"], ["D2", "D4", "L2"], ["D3", "D4", "L1"], ["D2", "D4", "L4"],
+    ["D1", "D2", "L1"], ["D2", "D4", "L3"], ["D1", "D2", "D4"], ["D2", "D3", "D4"], ["D1", "D3", "D4"], ["D1", "D2", "D3"]
+];
+
+// ટેબલ એક જ વાર બનાવવું જેથી ઇનપુટ બોક્સ રિસેટ ન થાય
+function initTable() {
+    let rows = "";
+    patterns.forEach((p, i) => {
+        rows += `<tr id="row-${i}">
+            <td>${(i + 1)}</td>
+            <td><input type="text" class="name-input" id="name-${i}" placeholder="નામ લખો..." oninput="saveDataOnly()"></td>
+            <td id="formula-${i}"></td>
+            <td id="total-${i}" class="total-val">0</td>
+        </tr>`;
+    });
+    document.getElementById('tableBody').innerHTML = rows;
+}
+
+function calculate() {
+    const pL = document.getElementById('prefixL').value || 'L';
+    const pD = document.getElementById('prefixD').value || 'D';
+
+    const v = {
+        L1: parseInt(document.getElementById('valL1').value) || 0, L2: parseInt(document.getElementById('valL2').value) || 0,
+        L3: parseInt(document.getElementById('valL3').value) || 0, L4: parseInt(document.getElementById('valL4').value) || 0,
+        D1: parseInt(document.getElementById('valD1').value) || 0, D2: parseInt(document.getElementById('valD2').value) || 0,
+        D3: parseInt(document.getElementById('valD3').value) || 0, D4: parseInt(document.getElementById('valD4').value) || 0
+    };
+
+    let scores = patterns.map(p => v[p[0]] + v[p[1]] + v[p[2]]);
+    let maxV = Math.max(...scores);
+    let minV = Math.min(...scores);
+
+    patterns.forEach((p, i) => {
+        const s = scores[i];
+        const row = document.getElementById(`row-${i}`);
+        const fCell = document.getElementById(`formula-${i}`);
+        const tCell = document.getElementById(`total-${i}`);
+
+        const fName = (k) => k.replace('L', pL).replace('D', pD);
+        fCell.innerText = `${fName(p[0])}(${v[p[0]]}) + ${fName(p[1])}(${v[p[1]]}) + ${fName(p[2])}(${v[p[2]]})`;
+        tCell.innerText = s;
+
+        row.className = "";
+        if (maxV !== minV) {
+            if (s === maxV) row.className = "max-high";
+            else if (s === minV) row.className = "min-high";
+        }
+    });
+}
+
+function saveAndCalc() { calculate(); saveDataOnly(); }
+
+function saveDataOnly() {
+    const data = {
+        l: document.getElementById('prefixL').value,
+        d: document.getElementById('prefixD').value,
+        v: ['L1','L2','L3','L4','D1','D2','D3','D4'].map(k => document.getElementById('val'+k).value),
+        names: Array.from(document.querySelectorAll('.name-input')).map(input => input.value)
+    };
+    localStorage.setItem('gajendra_final_data', JSON.stringify(data));
+}
+
+function loadData() {
+    const s = localStorage.getItem('gajendra_final_data');
+    if(s) {
+        const d = JSON.parse(s);
+        document.getElementById('prefixL').value = d.l || 'L';
+        document.getElementById('prefixD').value = d.d || 'D';
+        ['L1','L2','L3','L4','D1','D2','D3','D4'].forEach((k, i) => {
+            document.getElementById('val'+k).value = d.v[i] || 0;
+        });
+        const nameInputs = document.querySelectorAll('.name-input');
+        d.names.forEach((val, i) => { if(nameInputs[i]) nameInputs[i].value = val; });
+    }
+    calculate();
+}
+
+function createValInputs() {
+    const container = document.getElementById('valueInputs');
+    const keys = ['L1', 'L2', 'L3', 'L4', 'D1', 'D2', 'D3', 'D4'];
+    let html = '';
+    keys.forEach(key => {
+        html += `<div class="card"><label>${key}</label><input type="number" class="val-input" id="val${key}" value="0" oninput="saveAndCalc()"></div>`;
+    });
+    container.innerHTML = html;
+}
+
+function clearAllData() { if(confirm("બધું ક્લિયર કરવું છે?")) { localStorage.clear(); location.reload(); } }
+
+createValInputs();
+initTable();
+loadData();
+</script>
+
+</body>
+</html>
